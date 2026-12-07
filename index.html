@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LAVAred Taipei Crew Map — Ink & City Guide</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Noto+Sans+TC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root {
+      --paper-bg: #F5EFE4;
+      --paper-card: #FCF9F2;
+      --glass-warm: rgba(252, 249, 242, 0.92);
+      --milktea-bg: #EAE0CF;
+      --ticket-yellow: #FAF3DC;
+      --ink-primary: #231F1D;
+      --ink-secondary: #685F59;
+      --ink-line: #231F1D;
+
+      /* 四色刺青油墨色票 (Tattoo Pigment Palette) */
+      --pigment-red: #D93829;     /* 硃砂磚紅：主色 / 工作室 / 導航 */
+      --pigment-green: #2A6F5B;   /* 孔雀松柏綠：展覽民俗 / 刺青友善 */
+      --pigment-blue: #2E5B88;    /* 普魯士群青藍：捷運交通 / 酒吧 / 官網 */
+      --pigment-ochre: #D98A2B;   /* 赭石薑黃：美食咖啡 / 點餐小票 */
+
+      --shadow-zine: 2px 3px 0px rgba(35, 31, 29, 0.16);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body, html {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background-color: var(--paper-bg);
+      font-family: 'Plus Jakarta Sans', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--ink-primary);
+    }
+
+    #map { width: 100%; height: 100%; z-index: 1; }
+    .maplibregl-canvas { filter: sepia(0.24) saturate(0.86) brightness(0.99) contrast(0.96); }
+
+    /* 美術紙顆粒與邊緣柔光遮罩 */
+    .paper-grain {
+      position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0.34;
+      background-image: radial-gradient(rgba(72, 60, 50, 0.16) 1px, transparent 0);
+      background-size: 16px 16px;
+    }
+    .vignette-top {
+      position: fixed; top: 0; left: 0; right: 0; height: 118px; z-index: 3; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(245, 239, 228, 0.8) 0%, rgba(245, 239, 228, 0) 100%);
+    }
+    .vignette-bottom {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 160px; z-index: 3; pointer-events: none;
+      background: linear-gradient(to top, rgba(245, 239, 228, 0.86) 0%, rgba(245, 239, 228, 0) 100%);
+    }
+
+    /* 頂部懸浮標題與收緊的雙層篩選列 */
+    .top-hud {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 500;
+      padding: 10px 12px 4px; pointer-events: none;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+
+    .brand-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: auto; gap: 8px; height: 36px;
+    }
+
+    /* 左上角兩行打字機小字膠囊（高度精準鎖定 36px 與右側圓鈕齊平） */
+    .brand-pill {
+      height: 36px;
+      background: var(--glass-warm);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid var(--ink-line);
+      box-shadow: var(--shadow-zine);
+      padding: 0 12px;
+      border-radius: 999px;
+      display: flex; align-items: center; gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .brand-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--pigment-red);
+      box-shadow: 0 0 0 3px rgba(217, 56, 41, 0.16);
+      flex-shrink: 0;
+    }
+
+    .brand-two-lines {
+      display: flex; flex-direction: column; justify-content: center;
+      font-family: 'Space Mono', 'Noto Sans TC', monospace;
+      font-size: 9px; font-weight: 700; line-height: 1.18;
+      letter-spacing: 0.03em; color: var(--ink-primary);
+    }
+
+    /* 右上角圓鈕列（4 顆常用鍵 ＋ 往左滑偷藏 ⚙️ 夥伴齒輪） */
+    .hud-actions-scroll {
+      display: flex; gap: 6px; overflow-x: auto; max-width: 168px;
+      padding: 0 2px 3px; scrollbar-width: none; scroll-behavior: smooth;
+    }
+    .hud-actions-scroll::-webkit-scrollbar { display: none; }
+
+    .icon-btn {
+      flex-shrink: 0;
+      background: var(--glass-warm);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid var(--ink-line);
+      box-shadow: 2px 2px 0px rgba(35, 31, 29, 0.16);
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 14px; font-weight: 700;
+      color: var(--ink-primary); transition: transform 0.15s;
+    }
+    .icon-btn:active { transform: translate(1px, 2px); box-shadow: none; }
+    .lang-btn {
+      background: var(--ink-primary); color: #FCF9F2;
+      font-family: 'Space Mono', sans-serif; font-size: 11px;
+    }
+    .mrt-btn.off { opacity: 0.42; }
+    .gear-btn { background: var(--milktea-bg); border-style: dashed; }
+
+    /* 收緊間距的雙排篩選膠囊 */
+    .filter-row {
+      display: flex; gap: 5px; overflow-x: auto; padding: 1px 2px 3px;
+      pointer-events: auto; scrollbar-width: none;
+    }
+    .filter-row::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex-shrink: 0;
+      border: 1.2px solid var(--ink-line);
+      color: var(--ink-primary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px; font-weight: 600;
+      cursor: pointer; transition: all 0.16s ease;
+    }
+
+    /* 第一排：生活圈（暖紙白底，選中變硃砂紅） */
+    .area-chip { background: var(--glass-warm); }
+    .area-chip.active {
+      background: var(--pigment-red); color: #FCF9F2;
+      box-shadow: 2px 2px 0px var(--ink-line);
+    }
+
+    /* 第二排：美食玩樂分類（暖奶茶底區隔層次，選中亮起對應油墨色） */
+    .cat-chip {
+      background: rgba(234, 224, 207, 0.92);
+      border-color: rgba(35, 31, 29, 0.45);
+    }
+    .cat-chip.active {
+      color: #FCF9F2; border-color: var(--ink-line);
+      box-shadow: 2px 2px 0px rgba(35, 31, 29, 0.35);
+    }
+    .cat-chip[data-cat="all"].active { background: var(--ink-primary); }
+    .cat-chip[data-cat="events"].active { background: var(--pigment-green); }
+    .cat-chip[data-cat="food"].active { background: var(--pigment-ochre); }
+    .cat-chip[data-cat="cafe"].active { background: var(--pigment-ochre); }
+    .cat-chip[data-cat="bar"].active { background: var(--pigment-blue); }
+    .cat-chip[data-cat="shop"].active { background: var(--pigment-red); }
+    .cat-chip[data-cat="chill"].active { background: var(--pigment-green); }
+
+    /* Emoji 圖釘 ＋ 右下角分類油墨色點 */
+    .emoji-pin {
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+      width: 40px; height: 40px;
+      background: var(--paper-card); border: 1.5px solid var(--ink-line);
+      border-radius: 50%; box-shadow: 2px 3px 0px rgba(35, 31, 29, 0.2);
+      font-size: 19px; cursor: pointer;
+      transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .pin-pigment-dot {
+      position: absolute; right: -1px; bottom: -1px;
+      width: 11px; height: 11px; border-radius: 50%;
+      border: 1.5px solid var(--paper-card);
+      box-shadow: 0 0 0 1px var(--ink-line);
+    }
+    .emoji-pin.event-pin {
+      border: 2px dashed var(--pigment-green);
+      box-shadow: 0 0 0 4px rgba(42, 111, 91, 0.14), 2px 3px 0px rgba(35, 31, 29, 0.18);
+    }
+    .emoji-pin.selected {
+      transform: scale(1.24) translateY(-5px) rotate(-4deg);
+      border: 2px solid var(--ink-line);
+      background: var(--pigment-red);
+      box-shadow: 3px 5px 0px var(--ink-line);
+      z-index: 999 !important;
+    }
+
+    /* 工作室單顆紅圓標 Emoji（不遮擋信義區街景） */
+    .studio-emoji-pin {
+      width: 36px; height: 36px;
+      background: var(--pigment-red);
+      border: 2px solid #FCF9F2;
+      border-radius: 50%;
+      box-shadow: 0 0 0 1.5px var(--ink-line), 0 6px 14px rgba(217, 56, 41, 0.4);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; cursor: pointer;
+    }
+
+    /* 3D 實體骰子動畫舞台 */
+    .dice-overlay {
+      position: fixed; inset: 0; z-index: 1100;
+      background: rgba(35, 31, 29, 0.3); backdrop-filter: blur(4px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .dice-overlay.active { opacity: 1; pointer-events: auto; }
+    .scene-3d { width: 84px; height: 84px; perspective: 600px; }
+    .cube-3d {
+      width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
+      transition: transform 1.15s cubic-bezier(0.2, 0.9, 0.25, 1.05);
+    }
+    .cube-face {
+      position: absolute; width: 84px; height: 84px;
+      background: var(--paper-card); border: 2.5px solid var(--ink-line); border-radius: 16px;
+      box-shadow: inset 0 0 12px rgba(35, 31, 29, 0.08);
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      padding: 12px; place-items: center;
+    }
+    .pip { width: 13px; height: 13px; border-radius: 50%; background: var(--ink-primary); }
+    .pip.red { width: 18px; height: 18px; background: var(--pigment-red); box-shadow: 0 0 0 3px rgba(217, 56, 41, 0.16); }
+    .face-1 { transform: rotateY(0deg) translateZ(42px); }
+    .face-2 { transform: rotateY(90deg) translateZ(42px); }
+    .face-3 { transform: rotateY(180deg) translateZ(42px); }
+    .face-4 { transform: rotateY(-90deg) translateZ(42px); }
+    .face-5 { transform: rotateX(90deg) translateZ(42px); }
+    .face-6 { transform: rotateX(-90deg) translateZ(42px); }
+    .dice-status-pill {
+      background: var(--paper-card); border: 1.5px solid var(--ink-line);
+      box-shadow: 3px 4px 0px var(--ink-line); padding: 7px 16px; border-radius: 999px;
+      font-family: 'Space Mono', 'Noto Sans TC', monospace;
+      font-size: 12px; font-weight: 700; color: var(--ink-primary);
+    }
+
+    /* 底部滑動小卡列 */
+    .bottom-dock {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 450; pointer-events: none;
+      display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .bottom-dock.hidden-for-expand {
+      opacity: 0; pointer-events: none; transform: translateY(24px);
+    }
+
+    .dock-top-row { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; }
+    .spot-counter {
+      pointer-events: auto; background: var(--glass-warm); backdrop-filter: blur(12px);
+      border: 1.2px solid var(--ink-line); padding: 4px 10px; border-radius: 999px;
+      font-family: 'Space Mono', 'Noto Sans TC', monospace;
+      font-size: 10.5px; font-weight: 700; color: var(--ink-primary);
+    }
+
+    .carousel-track {
+      display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+      padding: 4px 16px 8px; pointer-events: auto; scrollbar-width: none;
+    }
+    .carousel-track::-webkit-scrollbar { display: none; }
+
+    .carousel-card {
+      flex: 0 0 285px; scroll-snap-align: center; background: var(--glass-warm);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1.5px solid var(--ink-line); border-radius: 16px; padding: 11px 13px;
+      box-shadow: 3px 4px 0px rgba(35, 31, 29, 0.12); cursor: pointer;
+      transition: all 0.2s ease; display: flex; flex-direction: column;
+      justify-content: space-between; gap: 7px;
+    }
+    .carousel-card.active-card {
+      background: var(--paper-card); transform: translateY(-4px);
+      box-shadow: 4px 6px 0px var(--pigment-red);
+    }
+
+    .c-tag-strip {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: 'Space Mono', monospace; font-size: 9.5px; color: var(--ink-secondary);
+      border-bottom: 1px dashed rgba(35, 31, 29, 0.2); padding-bottom: 5px;
+    }
+
+    .c-card-top { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+    .c-emoji {
+      width: 42px; height: 42px; border-radius: 10px; background: var(--paper-bg);
+      border: 1.2px solid var(--ink-line); display: flex; align-items: center;
+      justify-content: center; font-size: 20px; flex-shrink: 0; overflow: hidden;
+    }
+    .c-emoji img { width: 100%; height: 100%; object-fit: cover; }
+
+    .c-titles { min-width: 0; flex: 1; }
+    .c-title-main { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .c-title-sub { font-size: 11px; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .c-snippet {
+      font-size: 12px; color: var(--ink-primary); display: -webkit-box;
+      -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4;
+    }
+
+    .c-footer {
+      display: flex; justify-content: space-between; align-items: center; font-size: 10.5px;
+      color: var(--ink-secondary); border-top: 1px dashed rgba(35, 31, 29, 0.2); padding-top: 6px;
+      font-family: 'Space Mono', 'Noto Sans TC', monospace;
+    }
+
+    .event-pill {
+      background: rgba(42, 111, 91, 0.14); color: var(--pigment-green);
+      padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 10px;
+    }
+
+    /* 原地長高展開的詳情大卡（支援頂部下拉縮回） */
+    .expand-backdrop {
+      position: fixed; inset: 0; background: rgba(35, 31, 29, 0.32); z-index: 800;
+      opacity: 0; pointer-events: none; transition: opacity 0.26s ease;
+    }
+    .expand-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .expanding-card {
+      position: fixed; left: 8px; right: 8px; bottom: 0;
+      max-width: 530px; margin: 0 auto;
+      height: 156px; max-height: 87vh;
+      background: var(--paper-card);
+      border: 2px solid var(--ink-line); border-bottom: none;
+      border-top-left-radius: 24px; border-top-right-radius: 24px;
+      box-shadow: 0 -12px 40px rgba(35, 31, 29, 0.22);
+      z-index: 900;
+      display: flex; flex-direction: column;
+      opacity: 0; pointer-events: none;
+      transform: translateY(36px);
+      transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.26s ease, opacity 0.22s ease;
+    }
+    .expanding-card.expanded {
+      height: 85vh; opacity: 1; pointer-events: auto; transform: translateY(0);
+    }
+
+    .drag-header {
+      padding: 10px 16px 6px;
+      display: flex; align-items: center; justify-content: space-between;
+      cursor: grab; touch-action: none; flex-shrink: 0;
+    }
+    .drag-pill {
+      width: 42px; height: 4px; background: var(--ink-line); opacity: 0.25;
+      border-radius: 99px; margin: 0 auto;
+    }
+    .collapse-circle-btn {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: var(--paper-bg); border: 1.2px solid var(--ink-line);
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .expanded-scroll-body {
+      flex: 1; overflow-y: auto; padding: 4px 20px 32px;
+      overscroll-behavior: contain;
+    }
+
+    .cover-photo-wrap {
+      width: 100%; height: 180px; border-radius: 14px; overflow: hidden;
+      margin-bottom: 14px; border: 1.5px solid var(--ink-line); background: var(--paper-bg);
+      box-shadow: 3px 3px 0px rgba(35, 31, 29, 0.12);
+    }
+    .cover-photo-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .place-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .place-emoji-box {
+      width: 50px; height: 50px; border-radius: 14px; background: var(--paper-bg);
+      border: 1.5px solid var(--ink-line); display: flex; align-items: center;
+      justify-content: center; font-size: 25px; flex-shrink: 0;
+      box-shadow: 2px 3px 0px rgba(35, 31, 29, 0.12);
+    }
+
+    .place-title-main {
+      font-family: 'Cormorant Garamond', 'Noto Sans TC', serif;
+      font-size: 25px; font-weight: 700; font-style: italic; line-height: 1.15; margin: 0;
+    }
+    .place-title-sub { font-size: 13px; color: var(--ink-secondary); margin-top: 3px; font-weight: 500; }
+
+    /* 四色油墨洗標標籤 */
+    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+    .badge {
+      font-family: 'Space Mono', 'Noto Sans TC', monospace;
+      font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 5px;
+      background: var(--paper-bg); border: 1px solid var(--ink-line); color: var(--ink-primary);
+    }
+    .badge.mrt-badge { background: rgba(46, 91, 136, 0.1); color: var(--pigment-blue); border-color: var(--pigment-blue); }
+    .badge.tattoo-ok { background: rgba(42, 111, 91, 0.1); color: var(--pigment-green); border-color: var(--pigment-green); }
+    .badge.event-badge { background: rgba(217, 138, 43, 0.14); color: #9C5D12; border-color: var(--pigment-ochre); }
+
+    .action-btn-group { display: flex; gap: 8px; margin: 10px 0 18px; }
+    .primary-btn {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 12px 14px; background: var(--pigment-red); color: #fff; text-decoration: none;
+      border: 1.5px solid var(--ink-line); border-radius: 12px; font-size: 13.5px; font-weight: 700;
+      cursor: pointer; box-shadow: 3px 3px 0px var(--ink-line); transition: transform 0.15s;
+    }
+    .primary-btn:active { transform: translate(1px, 2px); box-shadow: none; }
+    .event-link-btn {
+      flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 12px 14px; background: var(--pigment-blue); color: #FCF9F2; text-decoration: none;
+      border: 1.5px solid var(--ink-line); border-radius: 12px; font-size: 13.5px; font-weight: 700;
+      cursor: pointer; box-shadow: 3px 3px 0px var(--ink-line);
+    }
+
+    /* 感熱紙點餐小票（赭石薑黃點綴邊框） */
+    .receipt-box {
+      background: var(--ticket-yellow);
+      border: 1.5px dashed var(--pigment-ochre);
+      border-radius: 10px; padding: 13px 14px; margin-bottom: 16px;
+      box-shadow: 2px 3px 0px rgba(35, 31, 29, 0.08);
+    }
+    .receipt-header {
+      font-family: 'Space Mono', 'Noto Sans TC', monospace;
+      font-size: 11px; font-weight: 700; color: var(--ink-primary);
+      border-bottom: 1px dashed rgba(35, 31, 29, 0.35);
+      padding-bottom: 6px; margin-bottom: 9px;
+      display: flex; justify-content: space-between;
+    }
+    .item-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+    .item-pill {
+      background: #FFFDF7; border: 1.2px solid var(--ink-line);
+      color: var(--ink-primary); padding: 5px 10px; border-radius: 6px;
+      font-size: 12px; font-weight: 600; cursor: pointer; user-select: none;
+    }
+    .item-pill.checked { background: var(--ink-primary); color: #FCF9F2; text-decoration: line-through; }
+
+    /* 刺青師推薦卡 ＋ 紅色驗收章 */
+    .crew-card {
+      position: relative; background: var(--paper-bg); border: 1.5px solid var(--ink-line);
+      border-radius: 14px; padding: 15px 14px 14px; margin-bottom: 20px; overflow: hidden;
+    }
+    .approved-stamp {
+      position: absolute; right: 10px; bottom: 8px;
+      border: 1.5px solid rgba(217, 56, 41, 0.45); color: rgba(217, 56, 41, 0.55);
+      font-family: 'Space Mono', monospace; font-size: 8.5px; font-weight: 700;
+      padding: 2px 6px; border-radius: 4px; transform: rotate(-8deg); pointer-events: none;
+    }
+    .crew-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 12px; }
+    .crew-author { font-weight: 700; color: var(--pigment-red); font-family: 'Space Mono', sans-serif; }
+    .crew-note-text { font-size: 13.5px; line-height: 1.6; white-space: pre-line; margin: 0; position: relative; z-index: 1; }
+    .mini-link-btn { background: none; border: none; color: var(--ink-secondary); font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; }
+
+    /* 夥伴登入後才顯示的編輯/刪除工具列 */
+    .crew-admin-bar {
+      display: flex; gap: 8px; margin-bottom: 14px; padding: 8px 11px;
+      background: var(--milktea-bg); border: 1.2px dashed var(--ink-line); border-radius: 10px;
+      align-items: center; justify-content: space-between;
+      font-family: 'Space Mono', sans-serif; font-size: 11px; font-weight: 700;
+    }
+    .admin-mini-btn {
+      background: var(--paper-card); border: 1.2px solid var(--ink-line); border-radius: 6px;
+      padding: 4px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+
+    /* 客人匿名留言：四色和紙膠帶微傾斜便利貼牆 */
+    .section-title {
+      font-family: 'Cormorant Garamond', 'Noto Sans TC', serif;
+      font-size: 20px; font-weight: 700; font-style: italic; margin: 0 0 12px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .review-list { display: flex; flex-direction: column; gap: 13px; margin-bottom: 16px; }
+    .review-item {
+      position: relative; background: #FFFFFF; border: 1.2px solid var(--ink-line);
+      border-radius: 6px; padding: 13px 13px 11px; font-size: 13px;
+      box-shadow: 2px 3px 0px rgba(35, 31, 29, 0.09);
+    }
+    .review-item::before {
+      content: ""; position: absolute; top: -6px; left: 50%;
+      transform: translateX(-50%) rotate(-1.5deg);
+      width: 54px; height: 12px;
+      border-left: 1px dashed rgba(35, 31, 29, 0.2);
+      border-right: 1px dashed rgba(35, 31, 29, 0.2);
+    }
+    /* 四色油墨半透明和紙膠帶輪播 */
+    .review-item:nth-child(4n+1)::before { background: rgba(217, 56, 41, 0.28); }
+    .review-item:nth-child(4n+2)::before { background: rgba(42, 111, 91, 0.28); }
+    .review-item:nth-child(4n+3)::before { background: rgba(46, 91, 136, 0.28); }
+    .review-item:nth-child(4n+4)::before { background: rgba(217, 138, 43, 0.32); }
+    .review-item:nth-child(odd) { transform: rotate(-0.7deg); }
+    .review-item:nth-child(even) { transform: rotate(0.8deg); }
+
+    .review-meta {
+      display: flex; justify-content: space-between;
+      font-family: 'Space Mono', 'Noto Sans TC', monospace;
+      font-size: 10.5px; color: var(--ink-secondary); margin-bottom: 5px; font-weight: 700;
+    }
+
+    .secondary-btn {
+      width: 100%; padding: 11px; background: var(--paper-bg); border: 1.5px solid var(--ink-line);
+      color: var(--ink-primary); border-radius: 12px; font-size: 13px; font-weight: 700;
+      cursor: pointer; box-shadow: 2px 3px 0px var(--ink-line);
+    }
+    .secondary-btn:active { transform: translate(1px, 2px); box-shadow: none; }
+
+    /* 彈窗表單 */
+    .modal-box {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -48%) scale(0.96);
+      width: calc(100% - 32px); max-width: 420px; max-height: 88vh; overflow-y: auto;
+      background: var(--paper-card); border: 2px solid var(--ink-line); border-radius: 20px;
+      padding: 20px; z-index: 1000; box-shadow: 5px 6px 0px var(--ink-line);
+      opacity: 0; pointer-events: none; transition: all 0.22s ease;
+    }
+    .modal-box.open { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 11.5px; font-weight: 700; color: var(--ink-secondary); margin-bottom: 4px; }
+    .form-control {
+      width: 100%; padding: 9px 11px; border-radius: 9px; border: 1.2px solid var(--ink-line);
+      background: #fff; font-family: inherit; font-size: 13px; color: var(--ink-primary);
+    }
+    .hp-trap { position: absolute; left: -9999px; opacity: 0; height: 0; width: 0; }
+
+    .toast {
+      position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
+      background: var(--ink-primary); color: #FCF9F2; padding: 8px 16px; border-radius: 999px;
+      border: 1.5px solid var(--pigment-red);
+      font-family: 'Space Mono', 'Noto Sans TC', monospace;
+      font-size: 11.5px; font-weight: 700; z-index: 1200; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+  <div class="paper-grain"></div>
+  <div class="vignette-top"></div>
+  <div class="vignette-bottom"></div>
+  <div id="toast" class="toast">Saved!</div>
+
+  <!-- 3D 實體骰子翻滾動畫舞台 -->
+  <div id="diceOverlay" class="dice-overlay">
+    <div class="scene-3d">
+      <div id="cube3d" class="cube-3d">
+        <div class="cube-face face-1"><span></span><span></span><span></span><span></span><span class="pip red"></span><span></span><span></span><span></span><span></span></div>
+        <div class="cube-face face-2"><span class="pip"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="pip"></span></div>
+        <div class="cube-face face-3"><span class="pip"></span><span></span><span></span><span></span><span class="pip"></span><span></span><span></span><span></span><span class="pip"></span></div>
+        <div class="cube-face face-4"><span class="pip"></span><span></span><span class="pip"></span><span></span><span></span><span></span><span class="pip"></span><span></span><span class="pip"></span></div>
+        <div class="cube-face face-5"><span class="pip"></span><span></span><span class="pip"></span><span></span><span class="pip red"></span><span></span><span class="pip"></span><span></span><span class="pip"></span></div>
+        <div class="cube-face face-6"><span class="pip"></span><span></span><span class="pip"></span><span class="pip"></span><span></span><span class="pip"></span><span class="pip"></span><span></span><span class="pip"></span></div>
+      </div>
+    </div>
+    <div class="dice-status-pill" id="diceStatusText">ROLLING FOR YOUR NEXT SPOT...</div>
+  </div>
+
+  <!-- 頂部懸浮標題與篩選列 -->
+  <div class="top-hud">
+    <div class="brand-bar">
+      <!-- 左上角兩行加粗打字機小字（高度 36px 與右側圓鈕對齊） -->
+      <div class="brand-pill">
+        <span class="brand-dot"></span>
+        <div class="brand-two-lines">
+          <span data-i18n="brandLine1">INK & CITY GUIDE //</span>
+          <span>@LAVARED.STUDIO</span>
+        </div>
+      </div>
+
+      <!-- 右上角 4 顆圓鈕 ＋ 往左滑偷藏 ⚙️ 夥伴管理齒輪 -->
+      <div class="hud-actions-scroll">
+        <button class="icon-btn" onclick="rollDiceForSpot()" title="Roll Dice / 骰子隨機抽">🎲</button>
+        <button class="icon-btn lang-btn" id="langToggleBtn" onclick="toggleLanguage()" title="Switch Language">中</button>
+        <button class="icon-btn" onclick="flyToStudio()" title="LAVAred Studio">🏠</button>
+        <button class="icon-btn mrt-btn" id="mrtToggleBtn" onclick="toggleMrtLines()" title="Toggle MRT Lines / 捷運線開關">🚇</button>
+        <button class="icon-btn gear-btn" onclick="openCrewPortal()" title="Crew Admin / 夥伴管理">⚙️</button>
+      </div>
+    </div>
+
+    <!-- 第一排：9 大台北生活圈 -->
+    <div class="filter-row" id="areaFilters">
+      <button class="chip area-chip active" data-area="all" data-i18n="areaAll">All Taipei</button>
+      <button class="chip area-chip" data-area="xinyi" data-i18n="areaXinyi">📍 Studio Hood (Xinyi)</button>
+      <button class="chip area-chip" data-area="daan" data-i18n="areaDaan">☕ Da'an & Yongkang</button>
+      <button class="chip area-chip" data-area="dadaocheng" data-i18n="areaDadaocheng">🏮 Dadaocheng</button>
+      <button class="chip area-chip" data-area="ximen" data-i18n="areaXimen">⚡ Ximen & Wanhua</button>
+      <button class="chip area-chip" data-area="zhongshan" data-i18n="areaZhongshan">🛍️ Zhongshan / Chifeng</button>
+      <button class="chip area-chip" data-area="gongguan" data-i18n="areaGongguan">🎓 Gongguan & Shida</button>
+      <button class="chip area-chip" data-area="shilin" data-i18n="areaShilin">🍜 Shilin & Beitou</button>
+      <button class="chip area-chip" data-area="nature" data-i18n="areaNature">⛰️ Mountain & Coast</button>
+    </div>
+
+    <!-- 第二排：美食玩樂與活動分類（暖奶茶底 ＋ 選中四色油墨區隔） -->
+    <div class="filter-row" id="catFilters">
+      <button class="chip cat-chip active" data-cat="all" data-i18n="catAll">Everything</button>
+      <button class="chip cat-chip" data-cat="events" data-i18n="catEvents">🏮 Events & Folk</button>
+      <button class="chip cat-chip" data-cat="food" data-i18n="catFood">🍜 Local Eats</button>
+      <button class="chip cat-chip" data-cat="cafe" data-i18n="catCafe">☕ Cafe & Sweets</button>
+      <button class="chip cat-chip" data-cat="bar" data-i18n="catBar">🍸 Bars & Drinks</button>
+      <button class="chip cat-chip" data-cat="shop" data-i18n="catShop">🛍️ Shops & Vintage</button>
+      <button class="chip cat-chip" data-cat="chill" data-i18n="catChill">💆 Massage & Chill</button>
+    </div>
+  </div>
+
+  <!-- 底部左右滑動小卡列 -->
+  <div class="bottom-dock" id="bottomDock">
+    <div class="dock-top-row">
+      <div class="spot-counter" id="spotCounter">5 SPOTS</div>
+      <button class="spot-counter" onclick="locateUser()" style="cursor:pointer;" data-i18n="nearMeBtn">📍 Near Me</button>
+    </div>
+    <div class="carousel-track" id="carouselTrack"></div>
+  </div>
+
+  <!-- 原地長高展開詳情卡（頂部下拉縮回） -->
+  <div id="expandBackdrop" class="expand-backdrop" onclick="collapsePlaceCard()"></div>
+  <div id="expandingCard" class="expanding-card">
+    <div class="drag-header" id="dragHeader">
+      <span style="width:28px;"></span>
+      <div class="drag-pill"></div>
+      <button class="collapse-circle-btn" onclick="collapsePlaceCard()" title="Collapse">⌄</button>
+    </div>
+    <div class="expanded-scroll-body" id="expandedBody"></div>
+  </div>
+
+  <!-- 工作室夥伴新增 / 編輯 Modal -->
+  <div id="crewModal" class="modal-box">
+    <div class="section-title">
+      <span id="crewModalHeading">Crew Portal — Add Spot</span>
+      <button class="mini-link-btn" onclick="closeModals()">Close</button>
+    </div>
+
+    <div id="crewLoginBox" style="background:var(--milktea-bg); padding:10px; border-radius:12px; border:1.2px dashed var(--ink-line); margin-bottom:10px;">
+      <div class="form-group">
+        <label>Studio PIN Code (登入一次自動記住)</label>
+        <input type="password" id="crewPin" class="form-control" placeholder="Default: 2026" />
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label>Your Artist IG</label>
+        <select id="newCrewName" class="form-control">
+          <option value="@skyler.tattoo">@skyler.tattoo</option>
+          <option value="@goomo_tattoo">@goomo_tattoo</option>
+          <option value="@14ink_tw">@14ink_tw</option>
+          <option value="@lavared.studio">@lavared.studio</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="crewLoggedInBadge" style="display:none; justify-content:space-between; align-items:center; background:rgba(42,111,91,0.12); padding:7px 11px; border-radius:10px; border:1.2px solid var(--pigment-green); margin-bottom:10px; font-size:12px; font-weight:700; color:var(--pigment-green);">
+      <span id="loggedInUserLabel">Logged in as @skyler.tattoo</span>
+      <button class="mini-link-btn" onclick="logoutCrew()">Switch</button>
+    </div>
+
+    <input type="hidden" id="editPlaceId" />
+
+    <div class="form-group">
+      <label>Google Maps Link (自動抓座標與店家縮圖) *</label>
+      <input type="text" id="newMapsUrl" class="form-control" placeholder="Paste Google Maps share link..." />
+    </div>
+    <div style="display:flex; gap:8px;">
+      <div class="form-group" style="flex:2;">
+        <label>English Name *</label>
+        <input type="text" id="newNameEn" class="form-control" placeholder="e.g. Linjiang Night Market" />
+      </div>
+      <div class="form-group" style="flex:1;">
+        <label>Emoji *</label>
+        <input type="text" id="newEmoji" class="form-control" value="🍜" maxlength="4" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Chinese Name (中文名稱)</label>
+      <input type="text" id="newNameZh" class="form-control" placeholder="e.g. 臨江街觀光夜市" />
+    </div>
+    <div style="display:flex; gap:8px;">
+      <div class="form-group" style="flex:1;">
+        <label>Neighborhood (生活圈)</label>
+        <select id="newArea" class="form-control">
+          <option value="xinyi">Studio Hood (Xinyi)</option>
+          <option value="daan">Da'an & Yongkang</option>
+          <option value="dadaocheng">Dadaocheng</option>
+          <option value="ximen">Ximen & Wanhua</option>
+          <option value="zhongshan">Zhongshan / Chifeng</option>
+          <option value="gongguan">Gongguan & Shida</option>
+          <option value="shilin">Shilin & Beitou</option>
+          <option value="nature">Mountain & Coast</option>
+        </select>
+      </div>
+      <div class="form-group" style="flex:1;">
+        <label>Category</label>
+        <select id="newCat" class="form-control" onchange="toggleEventFields()">
+          <option value="food">Local Eats</option>
+          <option value="events">Events & Folk</option>
+          <option value="cafe">Cafe & Sweets</option>
+          <option value="bar">Bars & Drinks</option>
+          <option value="shop">Shops & Vintage</option>
+          <option value="chill">Massage & Chill</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>MRT / Walk Tag (捷運與步行洗標，選填)</label>
+      <input type="text" id="newTransitTag" class="form-control" placeholder="e.g. 🚇 MRT Taipei 101 • 6 min walk" />
+    </div>
+
+    <div class="form-group">
+      <label id="recItemsLabel">Must-Order Dishes / Souvenir Picks (逗號分隔)</label>
+      <input type="text" id="newRecItems" class="form-control" placeholder="e.g. 地瓜球 Sweet Potato Balls, 冰火湯圓 Iced Tangyuan" />
+    </div>
+
+    <div id="eventFieldsBox" style="display:none; background:var(--paper-bg); padding:10px; border-radius:12px; margin-bottom:10px; border:1px dashed var(--ink-line);">
+      <div class="form-group">
+        <label>Event Official URL (自動抓活動海報縮圖與連結)</label>
+        <input type="text" id="newEventUrl" class="form-control" placeholder="https://..." />
+      </div>
+      <div class="form-group">
+        <label>Event Schedule Display (活動時間顯示)</label>
+        <input type="text" id="newEventLabel" class="form-control" placeholder="e.g. Dec 10–20 / 農曆三月廿三遶境" />
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label>Auto-Hide After Date (過期自動隱藏，選填)</label>
+        <input type="date" id="newEndDate" class="form-control" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Crew Insider Note *</label>
+      <textarea id="newCrewNote" class="form-control" rows="3" placeholder="Vibe, ordering tips, tattoo-friendly advice..."></textarea>
+    </div>
+    <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+      <input type="checkbox" id="newTattooFriendly" checked />
+      <label style="margin:0;">Tattoo-Friendly (Good before/after session)</label>
+    </div>
+    <button class="primary-btn" id="submitPlaceBtn" onclick="submitPlaceForm()">Publish to Crew Map</button>
+  </div>
+
+  <!-- 客人無門檻匿名留言 Modal（免驗證碼＋隱形蜜罐防洗版） -->
+  <div id="reviewModal" class="modal-box">
+    <div class="section-title">
+      <span>Stick an Anonymous Guest Note</span>
+      <button class="mini-link-btn" onclick="closeModals()">Close</button>
+    </div>
+    <input type="hidden" id="reviewPlaceId" />
+    <input type="text" id="hpWebsite" class="hp-trap" tabindex="-1" autocomplete="off" />
+
+    <div style="display:flex; gap:8px;">
+      <div class="form-group" style="flex:2;">
+        <label>Your Nickname (Anonymous)</label>
+        <input type="text" id="guestName" class="form-control" placeholder="e.g. Traveler from NYC" />
+      </div>
+      <div class="form-group" style="flex:1;">
+        <label>Sticker</label>
+        <select id="guestStamp" class="form-control">
+          <option value="🖤">🖤</option>
+          <option value="🐉">🐉</option>
+          <option value="⚡">⚡</option>
+          <option value="🌸">🌸</option>
+          <option value="🏮">🏮</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Your Note for Future Guests *</label>
+      <textarea id="guestComment" class="form-control" rows="3" placeholder="How was the food, vibe, or exhibition?"></textarea>
+    </div>
+    <button class="primary-btn" id="submitReviewBtn" onclick="submitNewReview()">Stick Note to Wall</button>
+  </div>
+
+  <script>
+    // ================= 設定區 =================
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbw-k9Y9Q8lGGWvN993WziZPLduXdFArDOaZs3SWMT68kd8YjU5Sr_pepJcJgvtu3sKq/exec"; // 部署完成後貼上你的 Apps Script /exec 網址
+    const STUDIO_COORDS = [121.5612, 25.0365];
+    // ==========================================
+
+    const CATEGORY_COLORS = {
+      events: "#2A6F5B", // 松柏綠
+      food: "#D98A2B",   // 赭石薑黃
+      cafe: "#D98A2B",   // 赭石薑黃
+      bar: "#2E5B88",    // 普魯士藍
+      shop: "#D93829",   // 硃砂紅
+      chill: "#2A6F5B"   // 松柏綠
+    };
+
+    const I18N = {
+      en: {
+        brandLine1: "INK & CITY GUIDE //",
+        areaAll: "All Taipei",
+        areaXinyi: "📍 Studio Hood (Xinyi)",
+        areaDaan: "☕ Da'an & Yongkang",
+        areaDadaocheng: "🏮 Dadaocheng",
+        areaXimen: "⚡ Ximen & Wanhua",
+        areaZhongshan: "🛍️ Zhongshan / Chifeng",
+        areaGongguan: "🎓 Gongguan & Shida",
+        areaShilin: "🍜 Shilin & Beitou",
+        areaNature: "⛰️ Mountain & Coast",
+        catAll: "Everything",
+        catEvents: "🏮 Events & Folk",
+        catFood: "🍜 Local Eats",
+        catCafe: "☕ Cafe & Sweets",
+        catBar: "🍸 Bars & Drinks",
+        catShop: "🛍️ Shops & Vintage",
+        catChill: "💆 Massage & Chill",
+        nearMeBtn: "📍 Near Me",
+        openMaps: "Google Maps ↗",
+        eventWeb: "Event Page ↗",
+        mustOrderTitle: "ORDER TICKET // MUST-TRY DISHES",
+        mustBuyTitle: "SOUVENIR LIST // MUST-BUY PICKS",
+        mustSeeTitle: "HIGHLIGHTS // MUST-SEE",
+        tapCheckHint: "Tap to check",
+        crewPick: "✦ CREW PICK:",
+        addCrewNote: "+1 Crew Note",
+        guestNotes: "Guest Wall",
+        noNotes: "No guest notes yet — stick the first note on our wall!",
+        leaveNoteBtn: "+ Stick Anonymous Guest Note",
+        tattooSafe: "✓ Tattoo-Friendly",
+        tapDetails: "OPEN ZINE ›",
+        diceRolling: "ROLLING FOR YOUR NEXT SPOT...",
+        emptyMsg: "No spots pinned in this combo yet! Tap to view all Taipei."
+      },
+      zh: {
+        brandLine1: "刺青師私房地圖 //",
+        areaAll: "全台北總覽",
+        areaXinyi: "📍 工作室周邊 (信義)",
+        areaDaan: "☕ 大安 / 東區永康",
+        areaDadaocheng: "🏮 大稻埕 / 迪化街",
+        areaXimen: "⚡ 西門 / 萬華老城",
+        areaZhongshan: "🛍️ 中山 / 赤峰街",
+        areaGongguan: "🎓 公館 / 師大夜市",
+        areaShilin: "🍜 士林 / 北投溫泉",
+        areaNature: "⛰️ 陽明山 / 北海岸",
+        catAll: "全部推薦",
+        catEvents: "🏮 展覽 / 演出 / 廟會民俗",
+        catFood: "🍜 在地美食",
+        catCafe: "☕ 咖啡甜點",
+        catBar: "🍸 夜晚小酌",
+        catShop: "🛍️ 選物古著",
+        catChill: "💆 按摩體驗",
+        nearMeBtn: "📍 離我最近",
+        openMaps: "開啟導航 ↗",
+        eventWeb: "活動官網 / 詳情 ↗",
+        mustOrderTitle: "ORDER TICKET // 刺青師必點推薦",
+        mustBuyTitle: "SOUVENIR LIST // 必買伴手禮清單",
+        mustSeeTitle: "HIGHLIGHTS // 推薦看點亮點",
+        tapCheckHint: "點擊打勾",
+        crewPick: "✦ 刺青師推薦：",
+        addCrewNote: "+1 夥伴附議",
+        guestNotes: "旅人便利貼留言牆",
+        noNotes: "牆上還沒有留言，歡迎貼上第一張旅人心得！",
+        leaveNoteBtn: "+ 貼上匿名評價紙條",
+        tattooSafe: "✓ 刺青前後友善",
+        tapDetails: "翻開詳情 ›",
+        diceRolling: "🎲 命運骰子滾動中...",
+        emptyMsg: "這區還沒被我們開發！點擊回到全台北總覽"
+      }
+    };
+
+    let currentLang = "en";
+    let showMrt = true;
+    let userLocation = null;
+    let expandedPlaceId = null;
+
+    const SAMPLE_PLACES = [
+      {
+        id: "P1",
+        name_en: "Songshan Cultural & Creative Park",
+        name_zh: "松山文創園區｜當代設計與藝術特展",
+        area: "xinyi",
+        category: "events",
+        emoji: "🎨",
+        lat: 25.0439,
+        lng: 121.5606,
+        maps_url: "https://maps.google.com/?q=Songshan+Cultural+and+Creative+Park",
+        event_url: "https://www.songshanculturalpark.org/",
+        image_url: "https://images.unsplash.com/photo-1518998053901-5348d3961a04?auto=format&fit=crop&w=800&q=80",
+        transit_tag: "🚇 MRT Sun Yat-sen Memorial Hall • 7 min walk",
+        rec_items: "Design Pin Exhibition 設計展, Not Just Library 不只是圖書館, Wood Design Shop 台灣木作選物",
+        crew_name: "@skyler.tattoo",
+        crew_note: "10-min walk from LAVAred! Former tobacco factory turned into Taipei's coolest indie art & design exhibition hub. Great place to kill time before your session.",
+        tattoo_friendly: "TRUE",
+        event_label: "Ongoing Exhibitions",
+        end_date: ""
+      },
+      {
+        id: "P2",
+        name_en: "Linjiang (Tonghua) Night Market",
+        name_zh: "臨江街觀光夜市",
+        area: "xinyi",
+        category: "food",
+        emoji: "🍢",
+        lat: 25.0303,
+        lng: 121.5544,
+        maps_url: "https://maps.google.com/?q=Linjiang+Street+Night+Market",
+        event_url: "",
+        image_url: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80",
+        transit_tag: "🚇 MRT Xinyi Anhe • 5 min walk",
+        rec_items: "地瓜球 Sweet Potato Balls, 冰火湯圓 Iced Sesame Tangyuan, 滷味 Braised Skewers",
+        crew_name: "@skyler.tattoo",
+        crew_note: "12-min walk from LAVAred! Grab the sweet potato balls and Michelin-recommended iced tangyuan after your session. Avoid super spicy stalls if you just got tattooed.",
+        tattoo_friendly: "TRUE",
+        event_label: "",
+        end_date: ""
+      },
+      {
+        id: "P3",
+        name_en: "Dadaocheng Tea & Old Street",
+        name_zh: "大稻埕迪化街｜百年茶行與文創伴手禮",
+        area: "dadaocheng",
+        category: "shop",
+        emoji: "🍵",
+        lat: 25.0563,
+        lng: 121.5097,
+        maps_url: "https://maps.google.com/?q=Dihua+Street",
+        event_url: "",
+        image_url: "https://images.unsplash.com/photo-1563822249366-3efb23b8e0c9?auto=format&fit=crop&w=800&q=80",
+        transit_tag: "🚇 MRT Beimen / Daqiaotou • 8 min walk",
+        rec_items: "高山烏龍茶 High Mountain Oolong, 鳳梨酥 Pineapple Cake, 茄芷袋 Retro Striped Tote Bag",
+        crew_name: "@goomo_tattoo",
+        crew_note: "Best neighborhood to pick up authentic Taiwanese tea gifts and retro woven bags, followed by sunset drinks by the river wharf.",
+        tattoo_friendly: "TRUE",
+        event_label: "",
+        end_date: ""
+      },
+      {
+        id: "P4",
+        name_en: "Bangka Qingshan Temple & Folk Culture",
+        name_zh: "艋舺青山宮｜傳統廟宇與八將民俗文化",
+        area: "ximen",
+        category: "events",
+        emoji: "🏮",
+        lat: 25.0389,
+        lng: 121.4988,
+        maps_url: "https://maps.google.com/?q=Bangka+Qingshan+Temple",
+        event_url: "https://www.travel.taipei/en/attraction/details/498",
+        image_url: "",
+        transit_tag: "🚇 MRT Longshan Temple • 6 min walk",
+        rec_items: "Traditional Woodcarving 傳統木雕, Ba-Jiang Guardian Art 八將臉譜文化, Peace Charm 平安符",
+        crew_name: "@14ink_tw",
+        crew_note: "Incredible traditional Taiwanese temple woodcarvings, incense smoke, and folk guardian deities (Ba-Jiang) that inspire a lot of traditional tattoo motifs.",
+        tattoo_friendly: "TRUE",
+        event_label: "Temple & Folk Heritage",
+        end_date: ""
+      },
+      {
+        id: "P5",
+        name_en: "Yongkang Street & Da'an Alley Cafes",
+        name_zh: "永康街與大安森林公園周邊",
+        area: "daan",
+        category: "cafe",
+        emoji: "🥟",
+        lat: 25.0331,
+        lng: 121.5298,
+        maps_url: "https://maps.google.com/?q=Yongkang+Street+Taipei",
+        event_url: "",
+        image_url: "",
+        transit_tag: "🚇 MRT Dongmen Exit 5 • 1 min walk",
+        rec_items: "Xiao Long Bao 小籠包, Mango Shaved Ice 芒果冰, Scallion Pancake 蔥抓餅",
+        crew_name: "@goomo_tattoo",
+        crew_note: "Classic Taipei foodie district. Walk through the leafy alleys around Qingtian Street after lunch for hidden tea houses and vintage boutiques.",
+        tattoo_friendly: "TRUE",
+        event_label: "",
+        end_date: ""
+      }
+    ];
+
+    const SAMPLE_REVIEWS = [
+      {
+        review_id: "R1",
+        place_id: "P2",
+        guest_name: "Alex from Berlin",
+        stamp_icon: "🐉",
+        comment: "Checked off the iced sesame tangyuan right from the ticket — life-saving after a 4-hour forearm tattoo!",
+        created_at: "2026.11.18"
+      },
+      {
+        review_id: "R2",
+        place_id: "P1",
+        guest_name: "Maya (Tokyo)",
+        stamp_icon: "🖤",
+        comment: "Visited the design expo in the morning before my afternoon session with Skyler. Super inspiring!",
+        created_at: "2026.12.04"
+      }
+    ];
+
+    // 復古印刷色系台北捷運主要路線
+    const TAIPEI_MRT_GEOJSON = {
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", properties: { color: "#D93829" }, geometry: { type: "LineString", coordinates: [[121.501, 25.136], [121.522, 25.078], [121.520, 25.052], [121.517, 25.046], [121.529, 25.033], [121.543, 25.033], [121.553, 25.033], [121.563, 25.033], [121.570, 25.032]] } },
+        { type: "Feature", properties: { color: "#2E5B88" }, geometry: { type: "LineString", coordinates: [[121.463, 25.014], [121.500, 25.035], [121.508, 25.042], [121.517, 25.046], [121.532, 25.044], [121.543, 25.041], [121.551, 25.041], [121.558, 25.041], [121.565, 25.041], [121.576, 25.041], [121.607, 25.052]] } },
+        { type: "Feature", properties: { color: "#2A6F5B" }, geometry: { type: "LineString", coordinates: [[121.537, 24.967], [121.534, 25.014], [121.522, 25.033], [121.508, 25.042], [121.510, 25.049], [121.520, 25.052], [121.533, 25.052], [121.544, 25.052], [121.557, 25.051], [121.578, 25.050]] } },
+        { type: "Feature", properties: { color: "#D98A2B" }, geometry: { type: "LineString", coordinates: [[121.515, 24.990], [121.522, 25.026], [121.529, 25.033], [121.532, 25.044], [121.533, 25.052], [121.526, 25.062], [121.511, 25.063], [121.485, 25.055]] } },
+        { type: "Feature", properties: { color: "#8C6239" }, geometry: { type: "LineString", coordinates: [[121.579, 24.998], [121.558, 25.016], [121.543, 25.033], [121.543, 25.041], [121.544, 25.052], [121.544, 25.062], [121.554, 25.078], [121.615, 25.055]] } }
+      ]
+    };
+
+    let allPlaces = [...SAMPLE_PLACES];
+    let allReviews = [...SAMPLE_REVIEWS];
+    let filteredPlaces = [];
+    let markerMap = {};
+    let selectedPlaceId = null;
+    let currentArea = "all";
+    let currentCat = "all";
+    let isProgrammaticScroll = false;
+    let isRollingDice = false;
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style: "https://tiles.openfreemap.org/styles/positron",
+      center: STUDIO_COORDS,
+      zoom: 13.4,
+      attributionControl: false
+    });
+
+    map.on("load", () => {
+      addMrtLayer();
+      addStudioMarker();
+      loadDataFromGAS();
+    });
+
+    function addMrtLayer() {
+      map.addSource("taipei-mrt", { type: "geojson", data: TAIPEI_MRT_GEOJSON });
+      map.addLayer({
+        id: "mrt-lines",
+        type: "line",
+        source: "taipei-mrt",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 2.6,
+          "line-opacity": 0.65
+        }
+      });
+    }
+
+    function toggleMrtLines() {
+      showMrt = !showMrt;
+      document.getElementById("mrtToggleBtn").classList.toggle("off", !showMrt);
+      if (map.getLayer("mrt-lines")) {
+        map.setLayoutProperty("mrt-lines", "visibility", showMrt ? "visible" : "none");
+      }
+      showToast(showMrt ? (currentLang === "zh" ? "🚇 已顯示捷運路線" : "🚇 MRT Lines ON") : (currentLang === "zh" ? "🚇 已隱藏捷運路線" : "🚇 MRT Lines OFF"));
+    }
+
+    function addStudioMarker() {
+      const el = document.createElement("div");
+      el.className = "studio-emoji-pin";
+      el.textContent = "🏠";
+      el.onclick = () => {
+        showToast(currentLang === "zh" ? "LAVAred Studio — 台北市信義區基隆路一段" : "LAVAred Studio — Keelung Rd. Sec. 1, Xinyi");
+        flyToStudio();
+      };
+      new maplibregl.Marker({ element: el }).setLngLat(STUDIO_COORDS).addTo(map);
+    }
+
+    function getDistanceText(lat, lng) {
+      const origin = userLocation || { lat: STUDIO_COORDS[1], lng: STUDIO_COORDS[0], isUser: false };
+      const R = 6371e3;
+      const p1 = origin.lat * Math.PI / 180;
+      const p2 = lat * Math.PI / 180;
+      const dp = (lat - origin.lat) * Math.PI / 180;
+      const dl = (lng - origin.lng) * Math.PI / 180;
+      const a = Math.sin(dp/2)*Math.sin(dp/2) + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);
+      const meters = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      const distStr = meters < 1000 ? `${Math.round(meters)}m` : `${(meters / 1000).toFixed(1)}km`;
+      return origin.isUser ? `📍 ${distStr}` : `🏠 ${distStr}`;
+    }
+
+    function isNotExpired(place) {
+      if (!place.end_date) return true;
+      const end = new Date(place.end_date);
+      if (isNaN(end.getTime())) return true;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return end >= today;
+    }
+
+    async function loadDataFromGAS() {
+      refreshView();
+      if (!GAS_API_URL) return;
+      try {
+        const res = await fetch(GAS_API_URL);
+        const json = await res.json();
+        if (json.status === "success" && json.places.length > 0) {
+          allPlaces = json.places;
+          allReviews = json.reviews || [];
+          refreshView();
+        }
+      } catch (e) {
+        console.warn("Using fallback sample data:", e);
+      }
+    }
+
+    function refreshView() {
+      Object.values(markerMap).forEach(item => item.marker.remove());
+      markerMap = {};
+
+      filteredPlaces = allPlaces.filter(p => {
+        if (!isNotExpired(p)) return false;
+        const areaOk = currentArea === "all" || p.area === currentArea;
+        const catOk = currentCat === "all" || p.category === currentCat;
+        return areaOk && catOk;
+      });
+
+      const track = document.getElementById("carouselTrack");
+      track.innerHTML = "";
+
+      document.getElementById("spotCounter").textContent = currentLang === "zh"
+        ? `共 ${filteredPlaces.length} 個私房點`
+        : `${filteredPlaces.length} SPOTS`;
+
+      if (filteredPlaces.length === 0) {
+        track.innerHTML = `
+          <div class="carousel-card active-card" style="flex:0 0 295px; text-align:center; padding:18px;" onclick="resetFilters()">
+            <div style="font-size:24px;">🗺️</div>
+            <div style="font-size:13px; font-weight:700;">${I18N[currentLang].emptyMsg}</div>
+          </div>
+        `;
+        return;
+      }
+
+      filteredPlaces.forEach((place, idx) => {
+        const lat = parseFloat(place.lat);
+        const lng = parseFloat(place.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+
+        // Emoji 圖釘 ＋ 右下角四色分類油墨點
+        const dotColor = CATEGORY_COLORS[place.category] || "#231F1D";
+        const pinEl = document.createElement("div");
+        pinEl.className = "emoji-pin" + (place.category === "events" ? " event-pin" : "");
+        pinEl.innerHTML = `${place.emoji || "📍"}<span class="pin-pigment-dot" style="background:${dotColor};"></span>`;
+        pinEl.onclick = () => {
+          focusPlace(place.id, true);
+          expandPlaceCard(place);
+        };
+
+        const marker = new maplibregl.Marker({ element: pinEl })
+          .setLngLat([lng, lat])
+          .addTo(map);
+        markerMap[place.id] = { marker, el: pinEl };
+
+        const mainTitle = currentLang === "zh" ? (place.name_zh || place.name_en) : place.name_en;
+        const subTitle = currentLang === "zh" ? place.name_en : (place.name_zh || "");
+        const reviewCount = allReviews.filter(r => String(r.place_id) === String(place.id)).length;
+        const issueNo = String(idx + 1).padStart(2, "0");
+        const distLabel = getDistanceText(lat, lng);
+
+        const thumbHtml = place.image_url
+          ? `<img src="${escapeHtml(place.image_url)}" onerror="this.parentElement.innerHTML='${place.emoji || "📍"}'" />`
+          : (place.emoji || "📍");
+
+        const card = document.createElement("div");
+        card.className = "carousel-card" + (idx === 0 ? " active-card" : "");
+        card.dataset.id = place.id;
+        card.innerHTML = `
+          <div>
+            <div class="c-tag-strip">
+              <span>NO.${issueNo} // #${escapeHtml(place.area).toUpperCase()}</span>
+              <span>${distLabel}</span>
+            </div>
+            <div class="c-card-top">
+              <div class="c-emoji">${thumbHtml}</div>
+              <div class="c-titles">
+                <div class="c-title-main">${escapeHtml(mainTitle)}</div>
+                <div class="c-title-sub">${escapeHtml(subTitle)}</div>
+              </div>
+            </div>
+            <div class="c-snippet" style="margin-top:7px;">${escapeHtml(place.crew_note)}</div>
+          </div>
+          <div class="c-footer">
+            <span>${place.event_label ? `<span class="event-pill">📅 ${escapeHtml(place.event_label)}</span>` : escapeHtml(place.crew_name)}</span>
+            <span>💬 ${reviewCount} • ${I18N[currentLang].tapDetails}</span>
+          </div>
+        `;
+
+        card.onclick = () => {
+          focusPlace(place.id, true);
+          expandPlaceCard(place);
+        };
+
+        track.appendChild(card);
+      });
+
+      if (filteredPlaces.length > 0) {
+        highlightPinAndCard(filteredPlaces[0].id, false);
+      }
+    }
+
+    function resetFilters() {
+      currentArea = "all";
+      currentCat = "all";
+      document.querySelectorAll("#areaFilters .chip").forEach(b => b.classList.toggle("active", b.dataset.area === "all"));
+      document.querySelectorAll("#catFilters .chip").forEach(b => b.classList.toggle("active", b.dataset.cat === "all"));
+      refreshView();
+      flyToStudio();
+    }
+
+    // 🎲 真實 3D 骰子翻滾動畫 ＋ 四色油墨彩帶
+    function rollDiceForSpot() {
+      if (isRollingDice || filteredPlaces.length === 0) return;
+      isRollingDice = true;
+      collapsePlaceCard();
+      closeModals();
+
+      const overlay = document.getElementById("diceOverlay");
+      const cube = document.getElementById("cube3d");
+      const statusText = document.getElementById("diceStatusText");
+
+      statusText.textContent = I18N[currentLang].diceRolling;
+      overlay.classList.add("active");
+
+      const faceRotations = [[0, 0], [0, -90], [0, 180], [0, 90], [-90, 0], [90, 0]];
+      const [targetX, targetY] = faceRotations[Math.floor(Math.random() * 6)];
+      const spinX = targetX + (360 * (3 + Math.floor(Math.random() * 2)));
+      const spinY = targetY + (360 * (3 + Math.floor(Math.random() * 2)));
+
+      cube.style.transition = "none";
+      cube.style.transform = "rotateX(0deg) rotateY(0deg) scale(0.6)";
+      void cube.offsetWidth;
+
+      cube.style.transition = "transform 1.15s cubic-bezier(0.18, 0.92, 0.25, 1.04)";
+      cube.style.transform = `rotateX(${spinX}deg) rotateY(${spinY}deg) scale(1.12)`;
+
+      const chosenPlace = filteredPlaces[Math.floor(Math.random() * filteredPlaces.length)];
+      const chosenName = currentLang === "zh" ? (chosenPlace.name_zh || chosenPlace.name_en) : chosenPlace.name_en;
+
+      setTimeout(() => {
+        statusText.textContent = `✦ ${chosenPlace.emoji || "📍"} ${chosenName}`;
+        if (typeof confetti === "function") {
+          confetti({
+            particleCount: 48,
+            spread: 62,
+            origin: { y: 0.52 },
+            colors: ["#D93829", "#2A6F5B", "#2E5B88", "#D98A2B"]
+          });
+        }
+      }, 1150);
+
+      setTimeout(() => {
+        overlay.classList.remove("active");
+        focusPlace(chosenPlace.id, true);
+        setTimeout(() => {
+          expandPlaceCard(chosenPlace);
+          isRollingDice = false;
+        }, 420);
+      }, 1850);
+    }
+
+    // 底部小卡原地平滑長高展開
+    function expandPlaceCard(place) {
+      expandedPlaceId = String(place.id);
+      const t = I18N[currentLang];
+      const placeReviews = allReviews.filter(r => String(r.place_id) === String(place.id));
+      const isTattooSafe = String(place.tattoo_friendly).toUpperCase() === "TRUE";
+      const mainTitle = currentLang === "zh" ? (place.name_zh || place.name_en) : place.name_en;
+      const subTitle = currentLang === "zh" ? place.name_en : (place.name_zh || "");
+      const distLabel = getDistanceText(parseFloat(place.lat), parseFloat(place.lng));
+
+      const coverHtml = place.image_url
+        ? `<div class="cover-photo-wrap"><img src="${escapeHtml(place.image_url)}" onerror="this.parentElement.style.display='none'" /></div>`
+        : "";
+
+      let recItemsHtml = "";
+      if (place.rec_items && String(place.rec_items).trim() !== "") {
+        const items = String(place.rec_items).split(/[,，、]/).map(s => s.trim()).filter(Boolean);
+        let sectionHeading = t.mustOrderTitle;
+        if (place.category === "shop") sectionHeading = t.mustBuyTitle;
+        if (place.category === "events" || place.category === "chill") sectionHeading = t.mustSeeTitle;
+
+        recItemsHtml = `
+          <div class="receipt-box">
+            <div class="receipt-header">
+              <span>${sectionHeading}</span>
+              <span style="opacity:0.65;">[${t.tapCheckHint}]</span>
+            </div>
+            <div class="item-pills">
+              ${items.map(item => `<span class="item-pill" onclick="this.classList.toggle('checked')">☐ ${escapeHtml(item)}</span>`).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      const eventBtnHtml = place.event_url
+        ? `<a class="event-link-btn" href="${escapeHtml(place.event_url)}" target="_blank" rel="noopener">${t.eventWeb}</a>`
+        : "";
+
+      const savedCrew = getSavedCrew();
+      const adminBarHtml = savedCrew ? `
+        <div class="crew-admin-bar">
+          <span>🛠️ ${escapeHtml(savedCrew.crewName)}</span>
+          <div style="display:flex; gap:6px;">
+            <button class="admin-mini-btn" onclick="openEditPlace('${place.id}')">✏️ Edit</button>
+            <button class="admin-mini-btn" style="color:var(--pigment-red);" onclick="deletePlace('${place.id}')">🗑️ Delete</button>
+          </div>
+        </div>
+      ` : "";
+
+      const reviewsHtml = placeReviews.length
+        ? placeReviews.map(r => `
+            <div class="review-item">
+              <div class="review-meta">
+                <span>${r.stamp_icon || "🖤"} ${escapeHtml(r.guest_name)}</span>
+                <span>${escapeHtml(r.created_at || "")}</span>
+              </div>
+              <div>${escapeHtml(r.comment)}</div>
+            </div>
+          `).join("")
+        : `<div style="font-size:12.5px; color:var(--ink-secondary); padding:6px 0;">${t.noNotes}</div>`;
+
+      document.getElementById("expandedBody").innerHTML = `
+        ${adminBarHtml}
+        ${coverHtml}
+        <div class="place-header">
+          <div>
+            <h2 class="place-title-main">${escapeHtml(mainTitle)}</h2>
+            <div class="place-title-sub">${escapeHtml(subTitle)}</div>
+          </div>
+          <div class="place-emoji-box">${place.emoji || "📍"}</div>
+        </div>
+
+        <div class="tag-list">
+          ${place.event_label ? `<span class="badge event-badge">📅 ${escapeHtml(place.event_label)}</span>` : ""}
+          ${place.transit_tag ? `<span class="badge mrt-badge">${escapeHtml(place.transit_tag)}</span>` : ""}
+          <span class="badge">${distLabel}</span>
+          <span class="badge">#${escapeHtml(place.area).toUpperCase()}</span>
+          ${isTattooSafe ? `<span class="badge tattoo-ok">${t.tattooSafe}</span>` : ""}
+        </div>
+
+        <div class="action-btn-group">
+          <a class="primary-btn" href="${place.maps_url}" target="_blank" rel="noopener">${t.openMaps}</a>
+          ${eventBtnHtml}
+        </div>
+
+        ${recItemsHtml}
+
+        <div class="crew-card">
+          <div class="approved-stamp">APPROVED BY LAVARED</div>
+          <div class="crew-card-header">
+            <span class="crew-author">${t.crewPick} ${escapeHtml(place.crew_name)}</span>
+            <button class="mini-link-btn" onclick="promptCrewAppend('${place.id}')">${t.addCrewNote}</button>
+          </div>
+          <p class="crew-note-text">${escapeHtml(place.crew_note)}</p>
+        </div>
+
+        <div class="section-title">
+          <span>${t.guestNotes} (${placeReviews.length})</span>
+        </div>
+        <div class="review-list">${reviewsHtml}</div>
+        <button class="secondary-btn" onclick="openReviewModal('${place.id}')">${t.leaveNoteBtn}</button>
+      `;
+
+      document.getElementById("expandedBody").scrollTop = 0;
+      document.getElementById("bottomDock").classList.add("hidden-for-expand");
+      document.getElementById("expandBackdrop").classList.add("open");
+      const card = document.getElementById("expandingCard");
+      card.style.height = "";
+      card.classList.add("expanded");
+    }
+
+    function collapsePlaceCard() {
+      expandedPlaceId = null;
+      const card = document.getElementById("expandingCard");
+      card.classList.remove("expanded");
+      card.style.height = "";
+      document.getElementById("expandBackdrop").classList.remove("open");
+      document.getElementById("bottomDock").classList.remove("hidden-for-expand");
+    }
+
+    // 修正後的下拉縮回手勢：限定於頂部把手區且內容位於最頂端時才觸發
+    (function setupSwipeToCollapse() {
+      const header = document.getElementById("dragHeader");
+      const body = document.getElementById("expandedBody");
+      const card = document.getElementById("expandingCard");
+      let startY = 0, currentDelta = 0, dragging = false;
+
+      header.addEventListener("touchstart", e => {
+        if (body.scrollTop > 0) return;
+        startY = e.touches[0].clientY;
+        dragging = true;
+        card.style.transition = "none";
+      }, { passive: true });
+
+      header.addEventListener("touchmove", e => {
+        if (!dragging) return;
+        currentDelta = Math.max(0, e.touches[0].clientY - startY);
+        const baseH = window.innerHeight * 0.85;
+        card.style.height = Math.max(150, baseH - currentDelta) + "px";
+      }, { passive: true });
+
+      header.addEventListener("touchend", () => {
+        if (!dragging) return;
+        dragging = false;
+        card.style.transition = "";
+        if (currentDelta > 100) collapsePlaceCard();
+        else card.style.height = "";
+        currentDelta = 0;
+      });
+    })();
+
+    let scrollTimer = null;
+    document.getElementById("carouselTrack").addEventListener("scroll", () => {
+      if (isProgrammaticScroll) return;
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        const track = document.getElementById("carouselTrack");
+        const centerPoint = track.scrollLeft + track.clientWidth / 2;
+        let closestCard = null, minDiff = Infinity;
+
+        track.querySelectorAll(".carousel-card").forEach(card => {
+          const cardCenter = card.offsetLeft + card.offsetWidth / 2;
+          const diff = Math.abs(centerPoint - cardCenter);
+          if (diff < minDiff) { minDiff = diff; closestCard = card; }
+        });
+
+        if (closestCard && closestCard.dataset.id !== selectedPlaceId) {
+          focusPlace(closestCard.dataset.id, false);
+        }
+      }, 110);
+    });
+
+    function focusPlace(placeId, scrollCarousel) {
+      const place = filteredPlaces.find(p => String(p.id) === String(placeId));
+      if (!place) return;
+      highlightPinAndCard(placeId, scrollCarousel);
+      map.flyTo({
+        center: [parseFloat(place.lng), parseFloat(place.lat)],
+        zoom: Math.max(map.getZoom(), 14.2),
+        offset: [0, -70]
+      });
+    }
+
+    function highlightPinAndCard(placeId, scrollCarousel) {
+      selectedPlaceId = String(placeId);
+      Object.entries(markerMap).forEach(([id, obj]) => {
+        obj.el.classList.toggle("selected", String(id) === selectedPlaceId);
+      });
+
+      const track = document.getElementById("carouselTrack");
+      track.querySelectorAll(".carousel-card").forEach(card => {
+        const isMatch = String(card.dataset.id) === selectedPlaceId;
+        card.classList.toggle("active-card", isMatch);
+        if (isMatch && scrollCarousel) {
+          isProgrammaticScroll = true;
+          card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+          setTimeout(() => { isProgrammaticScroll = false; }, 450);
+        }
+      });
+    }
+
+    // 修正後的雙語切換：若詳情卡正展開，同步即時重新渲染
+    function toggleLanguage() {
+      currentLang = currentLang === "en" ? "zh" : "en";
+      document.getElementById("langToggleBtn").textContent = currentLang === "en" ? "中" : "EN";
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.dataset.i18n;
+        if (I18N[currentLang][key]) el.textContent = I18N[currentLang][key];
+      });
+      refreshView();
+      if (expandedPlaceId) {
+        const currentPlace = allPlaces.find(p => String(p.id) === expandedPlaceId);
+        if (currentPlace) expandPlaceCard(currentPlace);
+      }
+      showToast(currentLang === "zh" ? "已切換為繁體中文" : "Switched to English");
+    }
+
+    document.querySelectorAll("#areaFilters .chip").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#areaFilters .chip").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentArea = btn.dataset.area;
+        refreshView();
+
+        const areaCenters = {
+          all: [121.545, 25.042, 12.1],
+          xinyi: [121.5612, 25.0365, 14.3],
+          daan: [121.535, 25.033, 14.0],
+          dadaocheng: [121.5097, 25.055, 14.2],
+          ximen: [121.502, 25.041, 14.0],
+          zhongshan: [121.522, 25.053, 14.2],
+          gongguan: [121.533, 25.018, 14.0],
+          shilin: [121.515, 25.11, 12.8],
+          nature: [121.56, 25.12, 11.2]
+        };
+        const target = areaCenters[currentArea];
+        if (target) map.flyTo({ center: [target[0], target[1]], zoom: target[2], offset: [0, -60] });
+      };
+    });
+
+    document.querySelectorAll("#catFilters .chip").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#catFilters .chip").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentCat = btn.dataset.cat;
+        refreshView();
+      };
+    });
+
+    // 夥伴登入狀態記憶
+    function getSavedCrew() {
+      try { return JSON.parse(localStorage.getItem("lavared_crew_auth")); } catch (e) { return null; }
+    }
+
+    function syncCrewAuthUI() {
+      const saved = getSavedCrew();
+      if (saved && saved.pin) {
+        document.getElementById("crewLoginBox").style.display = "none";
+        document.getElementById("crewLoggedInBadge").style.display = "flex";
+        document.getElementById("loggedInUserLabel").textContent = `Logged in as ${saved.crewName}`;
+        document.getElementById("crewPin").value = saved.pin;
+        document.getElementById("newCrewName").value = saved.crewName;
+      } else {
+        document.getElementById("crewLoginBox").style.display = "block";
+        document.getElementById("crewLoggedInBadge").style.display = "none";
+      }
+    }
+
+    function logoutCrew() {
+      localStorage.removeItem("lavared_crew_auth");
+      document.getElementById("crewPin").value = "";
+      syncCrewAuthUI();
+    }
+
+    function openCrewPortal() {
+      collapsePlaceCard();
+      closeModals();
+      document.getElementById("crewModalHeading").textContent = "Crew Portal — Add New Spot";
+      document.getElementById("editPlaceId").value = "";
+      document.getElementById("newMapsUrl").value = "";
+      document.getElementById("newNameEn").value = "";
+      document.getElementById("newNameZh").value = "";
+      document.getElementById("newTransitTag").value = "";
+      document.getElementById("newRecItems").value = "";
+      document.getElementById("newEventUrl").value = "";
+      document.getElementById("newEventLabel").value = "";
+      document.getElementById("newEndDate").value = "";
+      document.getElementById("newCrewNote").value = "";
+      toggleEventFields();
+      syncCrewAuthUI();
+      document.getElementById("expandBackdrop").classList.add("open");
+      document.getElementById("crewModal").classList.add("open");
+    }
+
+    function openEditPlace(placeId) {
+      const place = allPlaces.find(p => String(p.id) === String(placeId));
+      if (!place) return;
+      collapsePlaceCard();
+      closeModals();
+      document.getElementById("crewModalHeading").textContent = "Crew Portal — Edit Spot";
+      document.getElementById("editPlaceId").value = place.id;
+      document.getElementById("newMapsUrl").value = place.maps_url || "";
+      document.getElementById("newNameEn").value = place.name_en || "";
+      document.getElementById("newNameZh").value = place.name_zh || "";
+      document.getElementById("newEmoji").value = place.emoji || "📍";
+      document.getElementById("newArea").value = place.area || "xinyi";
+      document.getElementById("newCat").value = place.category || "food";
+      document.getElementById("newTransitTag").value = place.transit_tag || "";
+      document.getElementById("newRecItems").value = place.rec_items || "";
+      document.getElementById("newEventUrl").value = place.event_url || "";
+      document.getElementById("newEventLabel").value = place.event_label || "";
+      document.getElementById("newEndDate").value = place.end_date || "";
+      document.getElementById("newCrewNote").value = place.crew_note || "";
+      document.getElementById("newTattooFriendly").checked = String(place.tattoo_friendly).toUpperCase() === "TRUE";
+      toggleEventFields();
+      syncCrewAuthUI();
+      document.getElementById("expandBackdrop").classList.add("open");
+      document.getElementById("crewModal").classList.add("open");
+    }
+
+    function toggleEventFields() {
+      const cat = document.getElementById("newCat").value;
+      document.getElementById("eventFieldsBox").style.display = cat === "events" ? "block" : "none";
+      const label = document.getElementById("recItemsLabel");
+      if (cat === "shop") label.textContent = "Must-Buy Souvenirs / Items (逗號分隔)";
+      else if (cat === "events") label.textContent = "Exhibition / Event Highlights (逗號分隔)";
+      else label.textContent = "Must-Order Dishes / Drinks (逗號分隔)";
+    }
+
+    async function submitPlaceForm() {
+      if (!GAS_API_URL) {
+        alert("請先在程式碼中填入你的 Google Apps Script /exec 網址，才能寫入資料庫喔！");
+        return;
+      }
+      const btn = document.getElementById("submitPlaceBtn");
+      btn.disabled = true;
+      btn.textContent = "Saving & fetching photo...";
+
+      const pin = document.getElementById("crewPin").value;
+      const crewName = document.getElementById("newCrewName").value;
+      const editId = document.getElementById("editPlaceId").value;
+
+      const payload = {
+        action: editId ? "edit_place" : "add_place",
+        place_id: editId,
+        pin: pin,
+        maps_url: document.getElementById("newMapsUrl").value,
+        event_url: document.getElementById("newEventUrl").value,
+        name_en: document.getElementById("newNameEn").value,
+        name_zh: document.getElementById("newNameZh").value,
+        emoji: document.getElementById("newEmoji").value,
+        area: document.getElementById("newArea").value,
+        category: document.getElementById("newCat").value,
+        transit_tag: document.getElementById("newTransitTag").value,
+        rec_items: document.getElementById("newRecItems").value,
+        crew_name: crewName,
+        crew_note: document.getElementById("newCrewNote").value,
+        tattoo_friendly: document.getElementById("newTattooFriendly").checked,
+        event_label: document.getElementById("newEventLabel").value,
+        end_date: document.getElementById("newEndDate").value
+      };
+
+      try {
+        const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify(payload) });
+        const json = await res.json();
+        if (json.status === "success") {
+          localStorage.setItem("lavared_crew_auth", JSON.stringify({ pin, crewName }));
+          showToast(editId ? "Updated!" : "Published to map!");
+          closeModals();
+          await loadDataFromGAS();
+        } else {
+          alert("Error: " + json.message);
+        }
+      } catch (e) {
+        alert("Network error: " + e);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Publish to Crew Map";
+      }
+    }
+
+    async function deletePlace(placeId) {
+      if (!GAS_API_URL) return showToast("Connect GAS_API_URL first");
+      const saved = getSavedCrew();
+      if (!saved || !confirm("確定要從地圖移除這個地點嗎？")) return;
+
+      showToast("Deleting...");
+      const res = await fetch(GAS_API_URL, {
+        method: "POST",
+        body: JSON.stringify({ action: "delete_place", pin: saved.pin, place_id: placeId })
+      });
+      const json = await res.json();
+      if (json.status === "success") {
+        showToast("Deleted!");
+        collapsePlaceCard();
+        await loadDataFromGAS();
+      } else {
+        alert(json.message);
+      }
+    }
+
+    async function promptCrewAppend(placeId) {
+      if (!GAS_API_URL) return showToast("Connect GAS_API_URL first to save live notes!");
+      const saved = getSavedCrew();
+      const pin = saved ? saved.pin : prompt("Enter Studio Crew PIN:");
+      if (!pin) return;
+      const crewName = saved ? saved.crewName : prompt("Your IG handle (e.g. @goomo_tattoo):", "@skyler.tattoo");
+      if (!crewName) return;
+      const note = prompt("Add your quick tip:");
+      if (!note) return;
+
+      showToast("Saving crew note...");
+      const res = await fetch(GAS_API_URL, {
+        method: "POST",
+        body: JSON.stringify({ action: "append_crew_note", pin, place_id: placeId, crew_name: crewName, note })
+      });
+      const json = await res.json();
+      if (json.status === "success") {
+        localStorage.setItem("lavared_crew_auth", JSON.stringify({ pin, crewName }));
+        showToast("Added!");
+        collapsePlaceCard();
+        await loadDataFromGAS();
+      } else {
+        alert(json.message);
+      }
+    }
+
+    function openReviewModal(placeId) {
+      collapsePlaceCard();
+      closeModals();
+      document.getElementById("reviewPlaceId").value = placeId;
+      document.getElementById("expandBackdrop").classList.add("open");
+      document.getElementById("reviewModal").classList.add("open");
+    }
+
+    function closeModals() {
+      document.getElementById("expandBackdrop").classList.remove("open");
+      document.getElementById("crewModal").classList.remove("open");
+      document.getElementById("reviewModal").classList.remove("open");
+    }
+
+    async function submitNewReview() {
+      if (document.getElementById("hpWebsite").value !== "") return;
+      const lastPost = parseInt(localStorage.getItem("lavared_last_review_ts") || "0", 10);
+      if (Date.now() - lastPost < 30000) return showToast("Please wait 30s before posting again!");
+
+      const comment = document.getElementById("guestComment").value.trim();
+      if (!comment) return showToast("Please write a short note first!");
+      if (!GAS_API_URL) {
+        alert("請先在程式碼中填入你的 Google Apps Script /exec 網址，才能寫入留言喔！");
+        return;
+      }
+
+      const btn = document.getElementById("submitReviewBtn");
+      btn.disabled = true;
+      btn.textContent = "Sticking note...";
+
+      const payload = {
+        action: "add_review",
+        place_id: document.getElementById("reviewPlaceId").value,
+        guest_name: document.getElementById("guestName").value,
+        stamp_icon: document.getElementById("guestStamp").value,
+        comment: comment
+      };
+
+      try {
+        const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify(payload) });
+        const json = await res.json();
+        if (json.status === "success") {
+          localStorage.setItem("lavared_last_review_ts", String(Date.now()));
+          document.getElementById("guestComment").value = "";
+          showToast("Note stuck to wall!");
+          closeModals();
+          await loadDataFromGAS();
+        } else {
+          alert(json.message);
+        }
+      } catch (e) {
+        alert("Network error: " + e);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Stick Note to Wall";
+      }
+    }
+
+    function flyToStudio() {
+      map.flyTo({ center: STUDIO_COORDS, zoom: 14.3, offset: [0, -60] });
+    }
+
+    function locateUser() {
+      if (!navigator.geolocation) return showToast("GPS not supported");
+      showToast("Locating...");
+      navigator.geolocation.getCurrentPosition(pos => {
+        userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, isUser: true };
+        new maplibregl.Marker({ color: "#231F1D" }).setLngLat([userLocation.lng, userLocation.lat]).addTo(map);
+        map.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 14.8, offset: [0, -60] });
+        refreshView();
+      }, () => showToast("Unable to access location"));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+  </script>
+</body>
+</html>
