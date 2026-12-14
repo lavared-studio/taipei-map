@@ -7,7 +7,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Noto+Sans+TC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Noto+Sans+TC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -521,37 +521,6 @@
       font-size: 11.5px; font-weight: 700; z-index: 1200; opacity: 0; pointer-events: none; transition: opacity 0.25s;
     }
     .toast.show { opacity: 1; }
-  
-/* ===== 小誌風改版 ===== */
-:root{--paper-bg:#EFEBE1;--paper-card:#F9F7F1;--glass-warm:#F9F7F1;--milktea-bg:#E6E0D2;--ticket-yellow:#F9F7F1;--ink-primary:#24201D;--ink-secondary:#6B635C;--ink-line:#CFC6B6;--pigment-red:#A93426;--pigment-green:#24201D;--pigment-blue:#24201D;--pigment-ochre:#6B635C;--serif:'Cormorant Garamond','Noto Serif TC',serif}
-body,html,.brand-two-lines,.spot-counter,.c-tag-strip,.c-footer,.badge,.review-meta,.receipt-header,.crew-author,.toast,.dice-status-pill,.crew-admin-bar{font-family:'Noto Sans TC',sans-serif}
-.paper-grain{display:none}
-*{box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.brand-pill,.icon-btn,.spot-counter,.carousel-card,.primary-btn,.event-link-btn,.secondary-btn,.modal-box,.expanding-card,.crew-card,.receipt-box,.review-item,.cover-photo-wrap{border:1px solid var(--ink-line);border-radius:4px}
-.brand-dot,.pin-pigment-dot,.place-emoji-box,.receipt-box .receipt-header span+span{display:none}
-.brand-two-lines{font-family:var(--serif);font-size:12px;letter-spacing:.06em}
-.hud-actions-scroll{max-width:194px}
-.icon-btn{width:44px;border-radius:4px;font-size:11px;background:var(--paper-card)}
-.lang-btn{background:var(--ink-primary)}
-.filter-row{display:none}
-.filters{display:flex;gap:8px;pointer-events:auto;margin-top:4px}
-.filters select{flex:1;min-width:0;padding:8px;font:500 13px 'Noto Sans TC',sans-serif;color:var(--ink-primary);background:var(--paper-card);border:1px solid var(--ink-line);border-radius:4px}
-.emoji-pin,.studio-emoji-pin{width:30px;height:30px;font:700 13px var(--serif);background:var(--paper-card);border:1px solid var(--ink-primary)}
-.emoji-pin.event-pin{border:1px solid var(--ink-primary)}
-.emoji-pin.selected,.studio-emoji-pin{background:var(--pigment-red);color:#fff;border-color:#fff}
-.emoji-pin.selected{transform:scale(1.2)}
-.carousel-card.active-card{border-color:var(--pigment-red);transform:none}
-.c-tag-strip,.c-footer,.review-item::before{border-style:solid}
-.review-item::before{display:none}
-.review-item:nth-child(n){transform:none}
-.c-emoji{border-radius:2px;font-family:var(--serif)}
-.c-title-main,.place-title-main,.section-title{font-family:var(--serif);font-style:normal}
-.c-title-main{font-size:16px}
-.badge,.item-pill,.form-control{border-color:var(--ink-line);border-radius:3px}
-.approved-stamp{border:2px solid var(--pigment-red);color:var(--pigment-red);font-family:var(--serif);border-radius:50%;padding:8px 10px}
-.crew-note-text{font-family:var(--serif);font-size:15px;line-height:1.8;padding-bottom:24px}
-details.more{margin-bottom:10px}
-details.more summary{cursor:pointer;font-size:12px;padding:6px 0}
   </style>
 </head>
 <body>
@@ -591,10 +560,10 @@ details.more summary{cursor:pointer;font-size:12px;padding:6px 0}
 
       <!-- 右上角 4 顆圓鈕 ＋ 往左滑偷藏 ⚙️ 夥伴管理齒輪 -->
       <div class="hud-actions-scroll">
-        <button class="icon-btn" onclick="rollDiceForSpot()" title="Roll Dice / 骰子隨機抽">抽籤</button>
+        <button class="icon-btn" onclick="rollDiceForSpot()" title="Roll Dice / 骰子隨機抽">🎲</button>
         <button class="icon-btn lang-btn" id="langToggleBtn" onclick="toggleLanguage()" title="Switch Language">中</button>
-        <button class="icon-btn" onclick="flyToStudio()" title="LAVAred Studio">工作室</button>
-        <button class="icon-btn mrt-btn" id="mrtToggleBtn" onclick="toggleMrtLines()" title="Toggle MRT Lines / 捷運線開關">捷運</button>
+        <button class="icon-btn" onclick="flyToStudio()" title="LAVAred Studio">🏠</button>
+        <button class="icon-btn mrt-btn" id="mrtToggleBtn" onclick="toggleMrtLines()" title="Toggle MRT Lines / 捷運線開關">🚇</button>
         <button class="icon-btn gear-btn" onclick="openCrewPortal()" title="Crew Admin / 夥伴管理">⚙️</button>
       </div>
     </div>
@@ -1065,7 +1034,7 @@ details.more summary{cursor:pointer;font-size:12px;padding:6px 0}
     function addStudioMarker() {
       const el = document.createElement("div");
       el.className = "studio-emoji-pin";
-      el.textContent = "L";
+      el.textContent = "🏠";
       el.onclick = () => {
         showToast(currentLang === "zh" ? "LAVAred Studio — 台北市信義區基隆路一段" : "LAVAred Studio — Keelung Rd. Sec. 1, Xinyi");
         flyToStudio();
@@ -1083,7 +1052,7 @@ details.more summary{cursor:pointer;font-size:12px;padding:6px 0}
       const a = Math.sin(dp/2)*Math.sin(dp/2) + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);
       const meters = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
       const distStr = meters < 1000 ? `${Math.round(meters)}m` : `${(meters / 1000).toFixed(1)}km`;
-      return (origin.isUser ? (currentLang === "zh" ? "離你 " : "From you ") : (currentLang === "zh" ? "離工作室 " : "From studio ")) + distStr;
+      return origin.isUser ? `📍 ${distStr}` : `🏠 ${distStr}`;
     }
 
     function isNotExpired(place) {
@@ -1122,7 +1091,6 @@ details.more summary{cursor:pointer;font-size:12px;padding:6px 0}
         return areaOk && catOk;
       });
 
-      syncSelects();
       const track = document.getElementById("carouselTrack");
       track.innerHTML = "";
 
@@ -1149,7 +1117,7 @@ details.more summary{cursor:pointer;font-size:12px;padding:6px 0}
         const dotColor = CATEGORY_COLORS[place.category] || "#231F1D";
         const pinEl = document.createElement("div");
         pinEl.className = "emoji-pin" + (place.category === "events" ? " event-pin" : "");
-        pinEl.innerHTML = `${idx + 1}`;
+        pinEl.innerHTML = `${place.emoji || "📍"}<span class="pin-pigment-dot" style="background:${dotColor};"></span>`;
         pinEl.onclick = () => {
           focusPlace(place.id, true);
           expandPlaceCard(place);
@@ -1167,8 +1135,8 @@ details.more summary{cursor:pointer;font-size:12px;padding:6px 0}
         const distLabel = getDistanceText(lat, lng);
 
         const thumbHtml = place.image_url
-          ? `<img src="${escapeHtml(place.image_url)}" onerror="this.parentElement.textContent='${issueNo}'" />`
-          : issueNo;
+          ? `<img src="${escapeHtml(place.image_url)}" onerror="this.parentElement.innerHTML='${place.emoji || "📍"}'" />`
+          : (place.emoji || "📍");
 
         const card = document.createElement("div");
         card.className = "carousel-card" + (idx === 0 ? " active-card" : "");
@@ -1246,8 +1214,8 @@ details.more summary{cursor:pointer;font-size:12px;padding:6px 0}
       const chosenName = currentLang === "zh" ? (chosenPlace.name_zh || chosenPlace.name_en) : chosenPlace.name_en;
 
       setTimeout(() => {
-        statusText.textContent = `${chosenName}`;
-        if (false) {
+        statusText.textContent = `✦ ${chosenPlace.emoji || "📍"} ${chosenName}`;
+        if (typeof confetti === "function") {
           confetti({
             particleCount: 48,
             spread: 62,
@@ -1774,29 +1742,13 @@ details.more summary{cursor:pointer;font-size:12px;padding:6px 0}
       setTimeout(() => t.classList.remove("show"), 2600);
     }
 
-
-    // ===== 下拉篩選 =====
-    const filterBox = document.createElement("div");
-    filterBox.className = "filters";
-    document.querySelector(".top-hud").appendChild(filterBox);
-    function syncSelects() {
-      filterBox.innerHTML = "";
-      ["areaFilters", "catFilters"].forEach(id => {
-        const sel = document.createElement("select");
-        const chips = [...document.getElementById(id).children];
-        sel.setAttribute("aria-label", id === "areaFilters" ? "Area" : "Category");
-        chips.forEach((c, i) => sel.add(new Option(c.textContent.replace(/^[^A-Za-z\u4e00-\u9fff]+/, ""), i, false, c.classList.contains("active"))));
-        sel.onchange = () => { chips[sel.value].click(); };
-        filterBox.appendChild(sel);
-      });
-    }
     // ===== 新增表單：次要欄位收合 =====
     (function () {
       const more = document.createElement("details");
-      more.className = "more";
-      more.innerHTML = "<summary>更多選項（選填）</summary>";
+      more.style.marginBottom = "10px";
+      more.innerHTML = '<summary style="cursor:pointer; font-size:12px; font-weight:700; padding:6px 0;">更多選項（選填）</summary>';
       document.getElementById("submitPlaceBtn").before(more);
-      ["newNameZh", "newTransitTag", "newRecItems", "newEmoji"].forEach(id => more.appendChild(document.getElementById(id).closest(".form-group")));
+      ["newNameZh", "newTransitTag", "newRecItems"].forEach(id => more.appendChild(document.getElementById(id).closest(".form-group")));
     })();
 
     function escapeHtml(str) {
